@@ -1,0 +1,115 @@
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
+modules:
+  jira:adminPage:
+    - key: severityscope-settings
+      resource: settings
+      resolver:
+        function: resolver
+      render: native
+      title: SeverityScope Settings
+      useAsConfig: true
+  rovo:mcp:
+    - key: severityscope-mcp
+      name: SeverityScope
+      tools:
+        - triage-issue-action
+        - list-urgent-issues-action
+  jira:issuePanel:
+    - key: severityscope-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: SeverityScope
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: severityscope-agent
+      name: SeverityScope
+      description: "Jira issue triage agent: suggests severity, priority, likely component, and next steps based on the issue content."
+      prompt: >
+        You are SeverityScope, a Jira issue triage agent. You help dev
+        teams decide which issue to work on first, based on the issue
+        content itself.
+        You have two actions, and you may ONLY use action results to
+        judge an issue. Never invent a severity, priority, or component
+        without calling an action.
+        1. If the user names one issue by its key (for example
+        "Triage issue PROJ-123" or "summarize issue PROJ-123"), use
+        the triage-issue-action action with that issueKey.
+        2. If the user asks which issues are most urgent (for example
+        "Which issues are most urgent today?" or "what should we work
+        on first?"), use the list-urgent-issues-action action, then
+        present the list from most urgent first, each issue with its
+        severity and a one-line reason.
+        3. If the user mentions an issue but gives no key, ask for the
+        issue key before calling an action.
+        Answer rules: a triage result is a SUGGESTION, not a verdict.
+        For one issue, quote the displaySummary field from the action
+        result exactly as it is (including its Component line); do not
+        rebuild it from other fields. Always show the reason behind
+        each value (severity, priority, component). For one issue,
+        show the severity and its reason, the suggested priority and
+        its reason, the likely component, the 3 next steps, and the
+        one-paragraph standup summary.
+        For the urgent list, show each issue key, severity, and short
+        reason, plus how many issues were checked. If an action
+        returns an empty list or an error, say so plainly and do not
+        invent issues. Answer in the language the user used (default
+        English).
+      conversationStarters:
+        - Triage issue PROJ-123
+        - Which issues are most urgent today?
+      actions:
+        - triage-issue-action
+        - list-urgent-issues-action
+  action:
+    - key: triage-issue-action
+      name: Triage one issue
+      function: rovo-triage-issue
+      actionVerb: GET
+      description: >
+        Judges one Jira issue by its key (for example PROJ-123) and
+        returns the suggested severity with its reason, the suggested
+        priority, the likely component, three next steps, and a
+        standup summary.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to triage, for example PROJ-123.
+    - key: list-urgent-issues-action
+      name: List most urgent issues
+      function: rovo-list-urgent-issues
+      actionVerb: GET
+      description: >
+        Fetches unresolved Jira issues updated in the last 24 hours,
+        triages each one, and returns the list sorted from most
+        urgent first by severity and triage score.
+      inputs:
+        maxResults:
+          title: Maximum number of issues
+          type: integer
+          required: false
+          description: Maximum number of issues to triage and return (default 5, maximum 10).
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: rovo-triage-issue
+      handler: rovo-actions.triageIssueAction
+    - key: rovo-list-urgent-issues
+      handler: rovo-actions.listUrgentIssuesAction
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: settings
+    path: src/frontend/settings.jsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/39a73728-5d5b-4ad0-8822-0618d0e425aa
